@@ -6,8 +6,6 @@ Live site: https://isaaclustre.github.io/predicting-realized-volatility/
 
 A leakage-safe empirical study comparing Heterogeneous Autoregressive (HAR/HARX) baselines against ridge, lasso, random forests and gradient boosting for forecasting realized volatility across 24 ETFs, evaluated month by month over 165 out-of-sample rounds (January 2013 to September 2026).
 
-**Live project site:** https://github.com/isaaclustre/predicting-realized-volatility
-
 ## Summary
 
 - **Question.** Do machine-learning models forecast 5-day and 22-day realized volatility better than the standard HAR/HARX regressions, and does it matter whether one model is fit to all tickers (pooled) or one model per ticker?
