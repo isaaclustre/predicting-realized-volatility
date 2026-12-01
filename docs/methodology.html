@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology | Isaac Lustre</title>
+<meta name="description" content="The models, walk-forward evaluation, purged cross-validation, loss functions and significance tests used to compare volatility forecasts across 24 ETFs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141210; --surface:#1c1917; --surface-2:#242019; --line:#352f28;
+  --text:#efe9df; --muted:#a39a8e; --brass:#d6ab5c; --brass-dim:#8f7440; --sage:#e9cf8f;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+
+nav{position:sticky;top:0;z-index:10;background:rgba(20,18,16,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+.brand{font:500 14px var(--mono);letter-spacing:.02em}
+nav ul{display:flex;gap:26px;list-style:none;padding:0;font-size:14px;color:var(--muted)}
+nav a{transition:color .2s}
+nav a:hover{color:var(--text)}
+nav a[aria-current]{color:var(--brass)}
+
+.hero{padding:76px 0 8px}
+.tag{display:inline-block;font:400 13px var(--mono);color:var(--brass);border:1px solid var(--brass-dim);background:rgba(214,171,92,.07);padding:6px 16px;border-radius:999px}
+h1{font:600 clamp(34px,5vw,56px)/1.1 var(--serif);letter-spacing:-.015em;margin:24px 0 22px;max-width:16em;text-wrap:balance}
+.lede{font-size:19px;line-height:1.65;color:var(--muted);max-width:42em}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px}
+.card .k{font:500 14px var(--mono);color:var(--muted)}
+.card .v{font:600 clamp(28px,2.8vw,36px)/1.12 var(--sans);letter-spacing:-.02em;margin:12px 0 8px;font-variant-numeric:tabular-nums}
+.card p{font-size:14px;line-height:1.55;color:var(--muted)}
+
+section{padding:72px 0 0}
+h2{font:600 clamp(28px,3.4vw,38px)/1.15 var(--serif);letter-spacing:-.01em;margin-bottom:12px}
+.sub{color:var(--muted);max-width:42em;margin-bottom:32px}
+h3{font:600 17px/1.3 var(--sans);letter-spacing:-.01em;margin-bottom:6px}
+code,.mono{font-family:var(--mono);font-size:.9em;color:var(--brass)}
+
+.two{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-bottom:22px}
+.two .card{padding:24px}
+.two p{font-size:14.5px;color:var(--muted)}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:720px}
+th,td{padding:13px 18px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font:500 13px var(--mono);color:var(--muted);background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;white-space:nowrap}
+td.sm{color:var(--muted)}
+.cap{font-size:13.5px;color:var(--muted);margin-top:14px;max-width:54em}
+
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;overflow-x:auto}
+.diagram .inner{min-width:560px}
+.diagram h3{margin-bottom:12px}
+.bar{display:flex;height:46px;border-radius:9px;overflow:hidden;border:1px solid var(--line);font:500 12.5px/46px var(--mono);text-align:center;white-space:nowrap}
+.bar div{overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.train{background:var(--surface-2);color:var(--muted)}
+.gap{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(214,171,92,.28) 6px 8px);color:var(--brass)}
+.test{background:var(--brass);color:#16120a}
+.val{background:var(--sage);color:#16120a}
+.diagram + .diagram{margin-top:18px}
+.diagram p{font-size:14px;color:var(--muted);margin-top:12px;max-width:50em}
+
+.formula{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:16px 0 4px;font:400 15px/1.9 var(--mono);color:var(--text);overflow-x:auto}
+.formula i{color:var(--brass);font-style:normal}
+.metric{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.metric .card{padding:26px}
+.metric p{font-size:14.5px;color:var(--muted)}
+
+.next{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:72px;padding:30px 0 56px;border-top:1px solid var(--line)}
+.next span{font-size:14px;color:var(--muted)}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:500;font-size:15px;transition:transform .15s,background .2s}
+.btn.primary{background:var(--brass);color:#16120a}
+.btn.primary:hover{background:#e3bb70}
+.btn.ghost{border:1px solid var(--line);color:var(--text)}
+.btn.ghost:hover{border-color:var(--brass-dim)}
+.btn:active{transform:translateY(1px)}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+
+@media (max-width:960px){.stats{grid-template-columns:repeat(2,1fr)}.two,.metric{grid-template-columns:1fr}}
+@media (max-width:620px){.stats{grid-template-columns:1fr}.hero{padding-top:52px}nav ul{gap:16px;font-size:13px}nav li:nth-child(n+4){display:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="index.html">isaac lustre</a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="data.html">Data Engineering</a></li>
+      <li><a href="methodology.html" aria-current="page">Methodology</a></li>
+      <li><a href="results.html">Results</a></li>
+      <li><a href="conclusions.html">Conclusions</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Methodology</span>
+    <h1>How the models are trained and judged</h1>
+    <p class="lede">Seven model families, each fit pooled and per ticker, are evaluated month by month on data they have never seen, scored with two loss functions, and compared with a significance test that accounts for overlapping forecasts.</p>
+    <div class="stats">
+      <div class="card"><div class="k">Models</div><div class="v">14</div><p>Seven families, each pooled and per ticker, at two horizons.</p></div>
+      <div class="card"><div class="k">Learning round</div><div class="v">165</div><p>One round per month, January 2013 to September 2026.</p></div>
+      <div class="card"><div class="k">Validation folds</div><div class="v">5</div><p>Purged and embargoed, used only for parameter tuning.</p></div>
+      <div class="card"><div class="k">Significance tests</div><div class="v">12</div><p>Diebold–Mariano comparisons, six per horizon.</p></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2>The Models</h2>
+    <p class="sub">Each model predicts the log of realized volatility over the next 5 or 22 days from the four features described on the Data Engineering page.</p>
+    <p class="sub">For each model family, we do a pooled and per ticker fit.</p>
+
+    <div class="two">
+      <div class="card"><h3>Pooled</h3><p>One model is fit on all 24 ETFs together, so every ticker shares the same coefficients (or the same trees).</p></div>
+      <div class="card"><h3>Per ticker</h3><p>24 separate models, each tuned and fit using only its own ETF&rsquo;s history, so each asset keeps its own sensitivity to past volatility and to the VIX.</p></div>
+    </div>
+
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Model</th><th>What it is</th><th>Tuned over</th><th>Retuned</th></tr></thead>
+        <tbody>
+          <tr><td>VIX only</td><td class="sm">Linear regression on <span class="mono">log_vix</span>: what the options market alone implies.</td><td class="sm">Nothing</td><td class="sm">Refit every round</td></tr>
+          <tr><td>HAR</td><td class="sm">Linear regression on daily, weekly and monthly realized volatility (<span class="mono">log_rv_1</span>, <span class="mono">log_rv_5</span>, <span class="mono">log_rv_22</span>).</td><td class="sm">Nothing</td><td class="sm">Refit every round</td></tr>
+          <tr><td>HARX</td><td class="sm">HAR plus <span class="mono">log_vix</span>.</td><td class="sm">Nothing</td><td class="sm">Refit every round</td></tr>
+          <tr><td>Ridge</td><td class="sm">Linear regression with an L2 penalty on standardized features.</td><td class="sm">Penalty λ, 50 log-spaced values from 10<sup>−4</sup> to 10<sup>6</sup></td><td class="sm">Every round</td></tr>
+          <tr><td>Lasso</td><td class="sm">Linear regression with an L1 penalty on standardized features.</td><td class="sm">Penalty λ, 50 log-spaced values from 10<sup>−5</sup> to 1</td><td class="sm">Every round</td></tr>
+          <tr><td>Random forest</td><td class="sm">300 trees (100 while tuning).</td><td class="sm">Minimum leaf size × features per split</td><td class="sm">Each January</td></tr>
+          <tr><td>Gradient boosting</td><td class="sm">LightGBM with row subsampling of 0.8 and at least 100 rows per leaf.</td><td class="sm">Learning rate {0.02, 0.05} × leaves {4, 8, 16} × trees {50 to 800}</td><td class="sm">Each January</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">Pooled forests search leaf sizes of 50, 200 and 800. Per-ticker forests search 25, 50, 100 and 200, because each ticker has only about 2,000 training rows when evaluation begins. All random seeds are fixed at 1234.</p>
+  </section>
+
+  <section>
+    <h2>Walk-forward evaluation</h2>
+    <p class="sub">Every forecast is out of sample. Each month is predicted by models trained only on the past.</p>
+    <div class="diagram">
+      <div class="inner">
+        <h3>One round</h3>
+        <div class="bar">
+          <div class="train" style="flex:7">Training window (expanding)</div>
+          <div class="gap" style="flex:1.1" title="h trading days removed">gap</div>
+          <div class="test" style="flex:1.5">Test month</div>
+        </div>
+        <p>Each round trains on everything up to <span class="mono">h</span> trading days before the test month, where <span class="mono">h</span> is 5 or 22 to match the target. The last training target therefore ends before the test month begins. The 165 monthly forecasts are stitched into one out-of-sample series for every ETF.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Purged k-fold cross-validation</h2>
+    <p class="sub">Hyperparameters are chosen inside each training window, using five contiguous folds. Ordinary k-fold would leak, because the targets of neighboring days overlap.</p>
+    <div class="diagram">
+      <div class="inner">
+        <h3>One fold</h3>
+        <div class="bar">
+          <div class="train" style="flex:3">Train</div>
+          <div class="gap" style="flex:.9">purge (h days)</div>
+          <div class="val" style="flex:1.6">Validation fold</div>
+          <div class="gap" style="flex:1.3">embargo (22 days)</div>
+          <div class="train" style="flex:3">Train</div>
+        </div>
+        <p>Training rows just before a fold are purged because their targets reach into it. Rows in the 22 days after it are embargoed because their features, such as <span class="mono">log_rv_22</span>, look back into it. The model with the lowest average validation RMSE across the five folds wins.</p>
+      </div>
+    </div>
+    <div class="two" style="margin-top:18px;margin-bottom:0">
+      <div class="card"><h3>Tuning stays inside training</h3><p>The test month is never used to choose a hyperparameter. Ridge and lasso are retuned every round, while random forests and gradient boosting are retuned each January to keep runtime manageable.</p></div>
+      <div class="card"><h3>Scaling uses training data only</h3><p>For ridge and lasso, feature means and standard deviations come from the training rows of each fold and each round, never from the data being predicted.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Scoring the forecasts</h2>
+    <p class="sub">Two loss functions, both computed on every out-of-sample prediction and pooled across tickers and rounds. Lower is better.</p>
+    <div class="metric">
+      <div class="card">
+        <h3>RMSE on log volatility</h3>
+        <div class="formula">RMSE = √( mean( (y − ŷ)² ) )</div>
+        <p style="margin-top:14px">The same loss the models are tuned on. It treats over- and under-prediction of log volatility equally.</p>
+      </div>
+      <div class="card">
+        <h3>QLIKE</h3>
+        <div class="formula">L = <i>r</i> − ln <i>r</i> − 1<br><i>r</i> = exp( 2e − ln c )</div>
+        <p style="margin-top:14px">A standard loss for volatility forecasts that penalizes under-predicting variance more heavily than over-predicting it. Here e = y − ŷ is the log-volatility error.</p>
+      </div>
+    </div>
+    <p class="cap">QLIKE is a variance-scale loss, but the models forecast log volatility. Exponentiating a log forecast understates average variance, so the variance forecast is scaled by a correction factor <span class="mono">c</span>: the running mean of exp(2e) over earlier rounds, lagged by two rounds so that it uses only past information. The first 12 rounds (2013) only estimate this factor, so QLIKE is scored from January 2014. The average of <i style="color:var(--brass);font-style:normal">r</i> is reported as a calibration check, with values near 1 meaning the variance forecasts are unbiased.</p>
+  </section>
+
+  <section>
+    <h2>Testing whether differences are real</h2>
+    <p class="sub">Two models can differ in the third decimal by chance. A Diebold–Mariano test asks whether one has genuinely lower expected squared error.</p>
+    <div class="two" style="margin-bottom:0">
+      <div class="card">
+        <h3>The test</h3>
+        <div class="formula">d<sub>t</sub> = mean over tickers of ( e<sub>A</sub>² − e<sub>B</sub>² )<br>H<sub>0</sub>: E[ d<sub>t</sub> ] = 0<br>DM = d̄ / SE<sub>HAC</sub>( d̄ )</div>
+        <p style="margin-top:14px">Differences are averaged across tickers on each date, then tested like a paired mean. A positive mean means the challenger (B) is more accurate.</p>
+      </div>
+      <div class="card">
+        <h3>Why HAC standard errors</h3>
+        <p>Targets look 5 or 22 days ahead, so forecast errors on neighboring days overlap and are correlated. A plain t-test would overstate confidence. Newey–West standard errors with <span class="mono">h</span> lags correct for this.</p>
+        <p style="margin-top:12px">Twelve pre-chosen comparisons are run, six per horizon, covering pooled versus per ticker and HARX versus each per-ticker challenger. Ridge and lasso are close relatives of HARX, so p-values for those pairs are approximate.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="next">
+    <span>Next: every model&rsquo;s RMSE and QLIKE, and the test results.</span>
+    <div class="actions">
+      <a class="btn ghost" href="data.html">Data Engineering</a>
+      <a class="btn primary" href="results.html">Results</a>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

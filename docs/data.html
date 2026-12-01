@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Engineering | Isaac Lustre</title>
+<meta name="description" content="How 24 ETFs and the VIX were turned into a 130,037-row, leakage-safe panel for forecasting realized volatility.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141210; --surface:#1c1917; --surface-2:#242019; --line:#352f28;
+  --text:#efe9df; --muted:#a39a8e; --brass:#d6ab5c; --brass-dim:#8f7440; --sage:#e9cf8f;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+
+nav{position:sticky;top:0;z-index:10;background:rgba(20,18,16,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+.brand{font:500 14px var(--mono);letter-spacing:.02em}
+nav ul{display:flex;gap:26px;list-style:none;padding:0;font-size:14px;color:var(--muted)}
+nav a{transition:color .2s}
+nav a:hover{color:var(--text)}
+nav a[aria-current]{color:var(--brass)}
+
+.hero{padding:76px 0 8px}
+.tag{display:inline-block;font:400 13px var(--mono);color:var(--brass);border:1px solid var(--brass-dim);background:rgba(214,171,92,.07);padding:6px 16px;border-radius:999px}
+h1{font:600 clamp(34px,5vw,56px)/1.1 var(--serif);letter-spacing:-.015em;margin:24px 0 22px;max-width:16em;text-wrap:balance}
+.lede{font-size:19px;line-height:1.65;color:var(--muted);max-width:42em}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px}
+.card .k{font:500 14px var(--mono);color:var(--muted)}
+.card .v{font:600 clamp(28px,2.8vw,36px)/1.12 var(--sans);letter-spacing:-.02em;margin:12px 0 8px;font-variant-numeric:tabular-nums}
+.card p{font-size:14px;line-height:1.55;color:var(--muted)}
+
+section{padding:72px 0 0}
+h2{font:600 clamp(28px,3.4vw,38px)/1.15 var(--serif);letter-spacing:-.01em;margin-bottom:12px}
+.sub{color:var(--muted);max-width:42em;margin-bottom:32px}
+h3{font:600 17px/1.3 var(--sans);letter-spacing:-.01em;margin-bottom:6px}
+code,.mono{font-family:var(--mono);font-size:.9em;color:var(--brass)}
+
+/* pipeline: a real sequence, so numbered */
+.steps{list-style:none;padding:0;counter-reset:s;border-left:1px solid var(--line);margin-left:15px}
+.steps li{position:relative;counter-increment:s;padding:0 0 28px 40px}
+.steps li:last-child{padding-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:-16px;top:0;width:31px;height:31px;border-radius:50%;background:var(--bg);border:1px solid var(--brass-dim);color:var(--brass);font:500 13px/29px var(--mono);text-align:center}
+.steps p{font-size:15px;color:var(--muted);max-width:46em}
+
+.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.groups .card{padding:22px}
+.groups .n{font:400 13px var(--mono);color:var(--muted);margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 13px var(--mono);padding:4px 11px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line)}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:600px}
+th,td{padding:13px 18px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font:500 13px var(--mono);color:var(--muted);background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:0}
+td:first-child{font:500 13.5px var(--mono);color:var(--brass);white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums}
+tr.sep td{border-top:1px solid #4a4036}
+.cap{font-size:13.5px;color:var(--muted);margin-top:14px;max-width:52em}
+
+/* leakage diagrams */
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px;overflow-x:auto}
+.diagram .inner{min-width:560px}
+.diagram h3{margin-bottom:12px}
+.bar{display:flex;height:46px;border-radius:9px;overflow:hidden;border:1px solid var(--line);font:500 12.5px/46px var(--mono);text-align:center;white-space:nowrap}
+.bar div{overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.train{background:var(--surface-2);color:var(--muted)}
+.gap{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(214,171,92,.28) 6px 8px);color:var(--brass)}
+.test{background:var(--brass);color:#16120a}
+.val{background:var(--sage);color:#16120a}
+.diagram + .diagram{margin-top:18px}
+.diagram p{font-size:14px;color:var(--muted);margin-top:12px;max-width:50em}
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:18px}
+.rules .card{padding:22px}
+.rules p{font-size:14.5px;color:var(--muted)}
+
+.next{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:72px;padding:30px 0 56px;border-top:1px solid var(--line)}
+.next span{font-size:14px;color:var(--muted)}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:500;font-size:15px;transition:transform .15s,background .2s}
+.btn.primary{background:var(--brass);color:#16120a}
+.btn.primary:hover{background:#e3bb70}
+.btn.ghost{border:1px solid var(--line);color:var(--text)}
+.btn.ghost:hover{border-color:var(--brass-dim)}
+.btn:active{transform:translateY(1px)}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+
+@media (max-width:960px){.stats{grid-template-columns:repeat(2,1fr)}.groups{grid-template-columns:repeat(2,1fr)}.rules{grid-template-columns:1fr}}
+@media (max-width:620px){.stats,.groups{grid-template-columns:1fr}.hero{padding-top:52px}.steps li{padding-left:34px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+
+
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="index.html">isaac lustre</a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="data.html" aria-current="page">Data Engineering</a></li>
+      <li><a href="methodology.html">Methodology</a></li>
+      <li><a href="results.html">Results</a></li>
+      <li><a href="conclusions.html">Conclusions</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Data engineering</span>
+    <h1>From raw ETF prices to a leakage-safe panel</h1>
+    <p class="lede">Daily prices for 24 ETFs and the VIX are cleaned, reshaped and turned into volatility features and forward-looking targets. Every choice is made so that a model can only use information available on the day it forecasts.</p>
+    <div class="stats">
+      <div class="card"><div class="k">Universe</div><div class="v">24 ETFs</div><p>Plus the ^VIX index as an implied-volatility signal.</p></div>
+      <div class="card"><div class="k">Panel size</div><div class="v">130,037</div><p>Rows, one per ETF per trading day.</p></div>
+      <div class="card"><div class="k">Sample</div><div class="v">2005–2026</div><p>3 Jan 2005 to 30 Sep 2026, split into 5-day and 22-day datasets.</p></div>
+      <div class="card"><div class="k">Missing values</div><div class="v">0</div><p>After alignment, with no infinite values in either dataset.</p></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2>The pipeline</h2>
+    <p class="sub">Eight steps, in order, from download to the two final datasets.</p>
+    <ol class="steps">
+      <li><h3>Download prices</h3><p>Daily data for 24 ETFs from <span class="mono">yfinance</span>, December 2004 through October 2026, with auto-adjustment turned off so that both Close and Adj Close are available. The VIX is downloaded the same way.</p></li>
+      <li><h3>Reshape from wide to long</h3><p>The raw download has one column group per ticker. Stacking it gives one row per (date, ticker), the layout every later step uses.</p></li>
+      <li><h3>Drop pre-launch rows</h3><p>Three ETFs have missing prices at the start of the sample because they did not trade yet (see below). Those rows are removed, and a duplicate check finds none.</p></li>
+      <li><h3>Label each ETF with an asset group</h3><p>Every ticker is mapped to one of six groups.</p></li>
+      <li><h3>Compute log returns</h3><p>Daily log return of the adjusted close, <span class="mono">ln(P<sub>t</sub> / P<sub>t−1</sub>)</span>, calculated within each ticker so returns never cross from one ETF to another.</p></li>
+      <li><h3>Merge the VIX</h3><p>The VIX is joined to the panel by date (many ETF rows to one VIX value per day). The first return of each ETF is empty and is dropped.</p></li>
+      <li><h3>Build features and targets</h3><p>Past realized volatility over 1, 5 and 22 days becomes the features, and realized volatility over the next 5 and 22 days becomes the targets.</p></li>
+      <li><h3>Align and split into two datasets</h3><p>Rows missing either a 22-day feature or a 22-day target are dropped from both datasets, so the 5-day and 22-day studies use exactly the same dates and tickers.</p></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>The universe</h2>
+    <p class="sub">Twenty-four liquid ETFs across six groups, covering equities, rates, credit, commodities and real estate.</p>
+    <div class="groups">
+      <div class="card"><h3>US equity</h3><div class="n">4 ETFs</div><div class="chips"><span class="chip">SPY</span><span class="chip">QQQ</span><span class="chip">IWM</span><span class="chip">DIA</span></div></div>
+      <div class="card"><h3>International</h3><div class="n">3 ETFs</div><div class="chips"><span class="chip">EFA</span><span class="chip">EEM</span><span class="chip">EWJ</span></div></div>
+      <div class="card"><h3>Treasuries and credit</h3><div class="n">4 ETFs</div><div class="chips"><span class="chip">TLT</span><span class="chip">IEF</span><span class="chip">LQD</span><span class="chip">HYG</span></div></div>
+      <div class="card"><h3>Commodities</h3><div class="n">3 ETFs</div><div class="chips"><span class="chip">GLD</span><span class="chip">SLV</span><span class="chip">DBC</span></div></div>
+      <div class="card"><h3>Sectors</h3><div class="n">9 ETFs</div><div class="chips"><span class="chip">XLE</span><span class="chip">XLF</span><span class="chip">XLK</span><span class="chip">XLV</span><span class="chip">XLU</span><span class="chip">XLP</span><span class="chip">XLY</span><span class="chip">XLI</span><span class="chip">XLB</span></div></div>
+      <div class="card"><h3>Real estate</h3><div class="n">1 ETF</div><div class="chips"><span class="chip">VNQ</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Missing values</h2>
+    <p class="sub">Only three tickers had missing prices, and in each case the gap is the stretch before the fund launched.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Ticker</th><th>Missing days</th><th>First valid price</th><th>Cause</th></tr></thead>
+        <tbody>
+          <tr><td>DBC</td><td class="num">297</td><td class="num">6 Feb 2006</td><td>Fund not yet trading</td></tr>
+          <tr><td>SLV</td><td class="num">354</td><td class="num">28 Apr 2006</td><td>Fund not yet trading</td></tr>
+          <tr><td>HYG</td><td class="num">592</td><td class="num">11 Apr 2007</td><td>Fund not yet trading</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">The other 21 ETFs have no missing prices. Because the first valid date of each ticker was checked against its last empty row, dropping these rows removes absent data, not observations that were deleted.</p>
+  </section>
+
+  <section>
+    <h2>Features and targets</h2>
+    <p class="sub">Volatility is modeled in logs, which makes it closer to symmetric and keeps forecasts positive. Here, <span class="mono">r</span> is the daily log return.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Column</th><th>Definition</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td>log_rv_1</td><td>log of |r<sub>t</sub>|, with a floor of 10<sup>−4</sup> so a zero return does not give log(0)</td><td>Feature</td></tr>
+          <tr><td>log_rv_5</td><td>log of √(mean of r² over days t−4 to t)</td><td>Feature</td></tr>
+          <tr><td>log_rv_22</td><td>log of √(mean of r² over days t−21 to t)</td><td>Feature</td></tr>
+          <tr><td>log_vix</td><td>log(VIX / 100 / √252), which converts the annualized percentage into a daily volatility so that it is on the same scale as the other features</td><td>Feature</td></tr>
+          <tr class="sep"><td>y_log_rv_5</td><td>log of √(mean of r² over days t+1 to t+5)</td><td>5-day target</td></tr>
+          <tr><td>y_log_rv_22</td><td>log of √(mean of r² over days t+1 to t+22)</td><td>22-day target</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">Features include day t, so they are known at the close. Targets start at day t+1, so they are strictly in the future.</p>
+  </section>
+
+
+  <div class="next">
+    <span>Next: how every model performed on RMSE and QLIKE.</span>
+    <div class="actions">
+      <a class="btn ghost" href="index.html">Overview</a>
+      <a class="btn primary" href="methodology.html">Methodology</a>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

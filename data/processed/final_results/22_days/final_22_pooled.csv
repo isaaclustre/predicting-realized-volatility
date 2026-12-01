@@ -1,0 +1,8 @@
+model,rmse,qlike
+random forests (all tickers),0.3474,0.3416
+gradient boosting (all tickers),0.3477,0.3425
+lasso (all tickers),0.3517,0.3453
+ridge (all tickers),0.3517,0.3453
+HARX (all tickers),0.3517,0.3453
+HAR (all tickers),0.3522,0.3497
+VIX (all tickers),0.5127,0.5388

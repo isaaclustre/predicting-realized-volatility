@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results | Isaac Lustre</title>
+<meta name="description" content="RMSE and QLIKE for 14 volatility forecasting models at 5-day and 22-day horizons, the effect of fitting per ticker, and Diebold–Mariano test results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141210; --surface:#1c1917; --surface-2:#242019; --line:#352f28;
+  --text:#efe9df; --muted:#a39a8e; --brass:#d6ab5c; --brass-dim:#8f7440; --sage:#e9cf8f;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+
+nav{position:sticky;top:0;z-index:10;background:rgba(20,18,16,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+.brand{font:500 14px var(--mono);letter-spacing:.02em}
+nav ul{display:flex;gap:26px;list-style:none;padding:0;font-size:14px;color:var(--muted)}
+nav a{transition:color .2s}
+nav a:hover{color:var(--text)}
+nav a[aria-current]{color:var(--brass)}
+
+.hero{padding:76px 0 8px}
+.tag{display:inline-block;font:400 13px var(--mono);color:var(--brass);border:1px solid var(--brass-dim);background:rgba(214,171,92,.07);padding:6px 16px;border-radius:999px}
+h1{font:600 clamp(34px,5vw,56px)/1.1 var(--serif);letter-spacing:-.015em;margin:24px 0 22px;max-width:16em;text-wrap:balance}
+.lede{font-size:19px;line-height:1.65;color:var(--muted);max-width:42em}
+
+section{padding:72px 0 0}
+h2{font:600 clamp(28px,3.4vw,38px)/1.15 var(--serif);letter-spacing:-.01em;margin-bottom:12px}
+.sub{color:var(--muted);max-width:44em;margin-bottom:28px}
+.mono{font-family:var(--mono);font-size:.9em;color:var(--brass)}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:14px 28px;margin-bottom:18px}
+.ctl{display:flex;align-items:center;gap:10px;font:400 13px var(--mono);color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg button{font:500 14px var(--sans);color:var(--muted);background:none;border:0;padding:9px 16px;cursor:pointer;transition:background .15s,color .15s}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--brass);color:#16120a}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:560px;font-variant-numeric:tabular-nums}
+th,td{padding:13px 18px;text-align:left;border-bottom:1px solid var(--line)}
+th.r,td.r{text-align:right}
+thead th{font:500 13px var(--mono);color:var(--muted);background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:0}
+td.rank{font:400 13px var(--mono);color:var(--muted);width:48px}
+td.name{font-weight:600}
+td.best{color:var(--sage);font-weight:600}
+.chip{display:inline-block;font:500 12px var(--mono);padding:3px 10px;border-radius:7px;border:1px solid var(--line);color:var(--muted)}
+.chip.per{color:var(--brass);border-color:var(--brass-dim);background:rgba(214,171,92,.07)}
+.cap{font-size:13.5px;color:var(--muted);margin-top:14px;max-width:54em}
+.cap b{color:var(--sage);font-weight:600}
+
+/* per-ticker gain bars */
+.gains{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px 28px}
+.gl{display:flex;gap:22px;font:400 12.5px var(--mono);color:var(--muted);margin-bottom:18px}
+.gl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:baseline}
+.row{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;padding:9px 0}
+.row+.row{border-top:1px solid var(--line)}
+.row .f{font-weight:600;font-size:15px}
+.tracks{display:grid;gap:6px}
+.t{display:flex;align-items:center;gap:10px}
+.t .b{height:12px;border-radius:3px;min-width:2px}
+.t .n{font:500 12.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.c5{background:var(--brass-dim)}
+.c22{background:var(--brass)}
+
+td.p{font-variant-numeric:tabular-nums}
+.v-tie{color:var(--muted)}
+.v-win{color:var(--sage);font-weight:600}
+.v-lose{color:var(--brass);font-weight:600}
+tr.sep td{border-top:2px solid #4a4036}
+sup{font-size:.7em}
+
+.next{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:72px;padding:30px 0 56px;border-top:1px solid var(--line)}
+.next span{font-size:14px;color:var(--muted)}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:500;font-size:15px;transition:transform .15s,background .2s}
+.btn.primary{background:var(--brass);color:#16120a}
+.btn.primary:hover{background:#e3bb70}
+.btn.ghost{border:1px solid var(--line);color:var(--text)}
+.btn.ghost:hover{border-color:var(--brass-dim)}
+.btn:active{transform:translateY(1px)}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+
+@media (max-width:620px){.hero{padding-top:52px}nav ul{gap:16px;font-size:13px}nav li:nth-child(n+4){display:none}.row{grid-template-columns:1fr;gap:6px}.gains{padding:22px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="index.html">isaac lustre</a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="data.html">Data Engineering</a></li>
+      <li><a href="methodology.html">Methodology</a></li>
+      <li><a href="results.html" aria-current="page">Results</a></li>
+      <li><a href="conclusions.html">Conclusions</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Results</span>
+    <h1>What the forecasts show</h1>
+    <p class="lede">Out-of-sample RMSE and QLIKE for all 14 models at both horizons, how much fitting each ticker separately helps, and which differences survive a significance test.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section>
+    <h2>All 14 models</h2>
+    <p class="sub">Choose a horizon, a model setup and a ranking metric. Errors are on log realized volatility, pooled across all tickers and months. Lower is better.</p>
+    <div class="controls">
+      <div class="ctl">Horizon
+        <div class="seg" role="group" aria-label="Horizon">
+          <button data-k="h" data-v="5" aria-pressed="true">5-day</button>
+          <button data-k="h" data-v="22" aria-pressed="false">22-day</button>
+        </div>
+      </div>
+      <div class="ctl">Show
+        <div class="seg" role="group" aria-label="Model setup">
+          <button data-k="s" data-v="all" aria-pressed="true">All models</button>
+          <button data-k="s" data-v="pooled" aria-pressed="false">Pooled</button>
+          <button data-k="s" data-v="per" aria-pressed="false">Per ticker</button>
+        </div>
+      </div>
+      <div class="ctl">Rank by
+        <div class="seg" role="group" aria-label="Ranking metric">
+          <button data-k="m" data-v="q" aria-pressed="true">QLIKE</button>
+          <button data-k="m" data-v="r" aria-pressed="false">RMSE</button>
+        </div>
+      </div>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th></th><th>Model</th><th>Setup</th><th class="r">RMSE</th><th class="r">QLIKE</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="cap"><b>Yellow</b> marks the best value in each column of the rows shown. Per-ticker HARX, ridge and lasso are statistically indistinguishable (see below), so their order within the top group is not meaningful.</p>
+  </section>
+
+  <section>
+    <h2>The effect of fitting per ticker</h2>
+    <p class="sub">Percent reduction in RMSE from replacing one pooled model with 24 per-ticker models, for each model family.</p>
+    <div class="gains">
+      <div class="gl"><span><i class="c5"></i>5-day</span><span><i class="c22"></i>22-day</span></div>
+      <div id="gains"></div>
+    </div>
+    <p class="cap">Every family improves at both horizons. The VIX-only model gains the most because a single pooled coefficient on the VIX fits 24 very different assets poorly.</p>
+  </section>
+
+  <section>
+    <h2>Are the differences real?</h2>
+    <p class="sub">Diebold–Mariano tests on squared error, with HAC standard errors. A positive difference means the challenger has lower error than the benchmark.</p>
+    <div class="tablebox">
+      <table style="min-width:700px">
+        <thead><tr><th>Horizon</th><th>Benchmark → challenger</th><th class="r">MSE diff.</th><th class="r">t-stat</th><th class="r">p-value</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td class="rank">5-day</td><td class="name">HARX per ticker → ridge per ticker</td><td class="r p">−0.0003</td><td class="r p">−1.27</td><td class="r p">0.20</td><td class="v-tie">No difference</td></tr>
+          <tr><td class="rank">5-day</td><td class="name">HARX per ticker → lasso per ticker</td><td class="r p">−0.0002</td><td class="r p">−1.44</td><td class="r p">0.15</td><td class="v-tie">No difference</td></tr>
+          <tr><td class="rank">5-day</td><td class="name">HARX per ticker → forest per ticker</td><td class="r p">−0.0049</td><td class="r p">−5.26</td><td class="r p">1.4×10<sup>−7</sup></td><td class="v-lose">HARX better</td></tr>
+          <tr><td class="rank">5-day</td><td class="name">HARX per ticker → boosting per ticker</td><td class="r p">−0.0036</td><td class="r p">−3.95</td><td class="r p">7.9×10<sup>−5</sup></td><td class="v-lose">HARX better</td></tr>
+          <tr><td class="rank">5-day</td><td class="name">Forest pooled → forest per ticker</td><td class="r p">+0.0122</td><td class="r p">6.95</td><td class="r p">3.7×10<sup>−12</sup></td><td class="v-win">Per ticker better</td></tr>
+          <tr><td class="rank">5-day</td><td class="name">Boosting pooled → boosting per ticker</td><td class="r p">+0.0129</td><td class="r p">6.46</td><td class="r p">1.0×10<sup>−10</sup></td><td class="v-win">Per ticker better</td></tr>
+          <tr class="sep"><td class="rank">22-day</td><td class="name">HARX per ticker → ridge per ticker</td><td class="r p">+0.0002</td><td class="r p">1.21</td><td class="r p">0.23</td><td class="v-tie">No difference</td></tr>
+          <tr><td class="rank">22-day</td><td class="name">HARX per ticker → lasso per ticker</td><td class="r p">+0.0001</td><td class="r p">2.00</td><td class="r p">0.045</td><td class="v-tie">Borderline</td></tr>
+          <tr><td class="rank">22-day</td><td class="name">HARX per ticker → forest per ticker</td><td class="r p">−0.0037</td><td class="r p">−3.70</td><td class="r p">2.2×10<sup>−4</sup></td><td class="v-lose">HARX better</td></tr>
+          <tr><td class="rank">22-day</td><td class="name">HARX per ticker → boosting per ticker</td><td class="r p">−0.0032</td><td class="r p">−3.13</td><td class="r p">1.7×10<sup>−3</sup></td><td class="v-lose">HARX better</td></tr>
+          <tr><td class="rank">22-day</td><td class="name">Forest pooled → forest per ticker</td><td class="r p">+0.0130</td><td class="r p">5.22</td><td class="r p">1.8×10<sup>−7</sup></td><td class="v-win">Per ticker better</td></tr>
+          <tr><td class="rank">22-day</td><td class="name">Boosting pooled → boosting per ticker</td><td class="r p">+0.0137</td><td class="r p">5.10</td><td class="r p">3.3×10<sup>−7</sup></td><td class="v-win">Per ticker better</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap">Twelve tests were run with no multiple-testing adjustment, so the lasso result at 22 days (p = 0.045, a gap of 0.0001) should not be read as a finding. Ridge and lasso are penalized versions of HARX, so p-values for those pairs are approximate. These tests use squared error only, and the QLIKE rankings were not tested separately.</p>
+  </section>
+
+  <div class="next">
+    <span>Next: what these results do and do not establish.</span>
+    <div class="actions">
+      <a class="btn ghost" href="methodology.html">Methodology</a>
+      <a class="btn primary" href="conclusions.html">Conclusions</a>
+    </div>
+  </div>
+
+</main>
+
+<script>
+/* [family, setup, rmse5, qlike5, rmse22, qlike22] */
+const D=[
+["VIX only","pooled",.595042,.635844,.512716,.538824],["VIX only","per",.462642,.427376,.354676,.347774],
+["HAR","pooled",.460140,.428012,.352203,.349733],["HAR","per",.454858,.420413,.337453,.342785],
+["HARX","pooled",.455477,.415393,.351731,.345310],["HARX","per",.433213,.373000,.322502,.314164],
+["Ridge","pooled",.455375,.415159,.351724,.345295],["Ridge","per",.433576,.373580,.322214,.313965],
+["Lasso","pooled",.455394,.415373,.351714,.345269],["Lasso","per",.433471,.373739,.322385,.313982],
+["Random forests","pooled",.452488,.409108,.347434,.341561],["Random forests","per",.438806,.380540,.328257,.325793],
+["Gradient boosting","pooled",.451912,.408752,.347705,.342548],["Gradient boosting","per",.437379,.377838,.327489,.321138]];
+const S={h:"5",s:"all",m:"q"};
+const f4=x=>x.toFixed(4);
+function render(){
+  const ri=S.h==="5"?2:4, qi=ri+1, key=S.m==="q"?qi:ri;
+  const rows=D.filter(d=>S.s==="all"||d[1]===S.s).sort((a,b)=>a[key]-b[key]);
+  const minR=Math.min(...rows.map(d=>f4(d[ri])*1)), minQ=Math.min(...rows.map(d=>f4(d[qi])*1));
+  document.getElementById("rows").innerHTML=rows.map((d,i)=>
+    `<tr><td class="rank">${i+1}</td><td class="name">${d[0]}</td>
+     <td><span class="chip ${d[1]==="per"?"per":""}">${d[1]==="per"?"per ticker":"pooled"}</span></td>
+     <td class="r ${f4(d[ri])*1===minR?"best":""}">${f4(d[ri])}</td>
+     <td class="r ${f4(d[qi])*1===minQ?"best":""}">${f4(d[qi])}</td></tr>`).join("");
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-k]"); if(!b) return;
+  S[b.dataset.k]=b.dataset.v;
+  b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  render();
+});
+render();
+
+const fams=[...new Set(D.map(d=>d[0]))], max=32;
+document.getElementById("gains").innerHTML=fams.map(f=>{
+  const p=D.find(d=>d[0]===f&&d[1]==="pooled"), t=D.find(d=>d[0]===f&&d[1]==="per");
+  const g5=100*(1-t[2]/p[2]), g22=100*(1-t[4]/p[4]);
+  const bar=(g,c)=>`<div class="t"><div class="b ${c}" style="width:${g/max*100}%"></div><span class="n">${g.toFixed(1)}%</span></div>`;
+  return `<div class="row"><div class="f">${f}</div><div class="tracks">${bar(g5,"c5")}${bar(g22,"c22")}</div></div>`;
+}).join("");
+</script>
+</body>
+</html>

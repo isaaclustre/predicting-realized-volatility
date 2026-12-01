@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does Machine Learning Beat HAR(X)? | Isaac Lustre</title>
+<meta name="description" content="A leakage-safe study of HAR/HARX baselines versus ridge, lasso, random forests and gradient boosting for forecasting realized volatility across 24 ETFs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141210; --surface:#1c1917; --surface-2:#242019; --line:#352f28;
+  --text:#efe9df; --muted:#a39a8e; --brass:#d6ab5c; --brass-dim:#8f7440; --sage:#e9cf8f;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;color-scheme:dark}
+body{background:var(--bg);color:var(--text);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:rgba(20,18,16,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+.brand{font:500 14px var(--mono);letter-spacing:.02em}
+nav ul{display:flex;gap:26px;list-style:none;padding:0;font-size:14px;color:var(--muted)}
+nav a{transition:color .2s}
+nav a:hover{color:var(--text)}
+nav a[aria-current]{color:var(--brass)}
+
+/* hero */
+.hero{position:relative;padding:84px 0 56px;overflow:hidden}
+.hero svg{position:absolute;right:-40px;top:20px;width:min(760px,70%);height:auto;opacity:.5;pointer-events:none}
+.hero svg path{stroke-dasharray:2400;stroke-dashoffset:2400;animation:draw 2.4s .15s cubic-bezier(.3,.6,.2,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.hero .wrap{position:relative}
+.tag{display:inline-block;font:400 13px var(--mono);color:var(--brass);border:1px solid var(--brass-dim);background:rgba(214,171,92,.07);padding:6px 16px;border-radius:999px}
+h1{font:600 clamp(36px,5.6vw,64px)/1.08 var(--serif);letter-spacing:-.015em;margin:26px 0 24px;max-width:15em;text-wrap:balance}
+.lede{font-size:19px;line-height:1.65;color:var(--muted);max-width:42em}
+.meta{display:flex;flex-wrap:wrap;gap:10px 36px;margin-top:36px;font:400 13px var(--mono);color:var(--muted)}
+.meta b{color:var(--text);font-weight:500}
+
+/* stat cards */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px}
+.card .k{font:500 14px var(--mono);color:var(--muted)}
+.card .v{font:600 clamp(30px,3vw,38px)/1.12 var(--sans);letter-spacing:-.02em;margin:12px 0 10px;font-variant-numeric:tabular-nums}
+.card .via{font:500 15px var(--sans);color:var(--text);margin-bottom:16px}
+.metrics{display:flex;gap:28px;padding:14px 0;margin-bottom:14px;border-top:1px solid #4a3c2c;border-bottom:1px solid #4a3c2c}
+.metrics b{display:block;font:600 22px/1.2 var(--sans);color:var(--text);font-variant-numeric:tabular-nums}
+.metrics span{font:400 12.5px var(--mono);color:var(--muted)}
+.card p{font-size:14px;line-height:1.55;color:var(--muted)}
+.card.lead{background:linear-gradient(160deg,#2a2218,var(--surface));border-color:#4a3c2c}
+.card.lead .v{color:var(--brass);margin:14px 0 2px}
+.card sup{font-size:.6em}
+
+.takeaway{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:14px;padding:26px 30px}
+.takeaway p{font:500 20px/1.55 var(--serif);max-width:60em}
+.takeaway strong{color:var(--brass);font-weight:600}
+
+/* sections */
+section{padding:72px 0 0}
+h2{font:600 clamp(28px,3.4vw,38px)/1.15 var(--serif);letter-spacing:-.01em;margin-bottom:12px}
+.sub{color:var(--muted);max-width:40em;margin-bottom:34px}
+.findings{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.findings .card{padding:26px}
+h3{font:600 18px/1.3 var(--sans);letter-spacing:-.01em;margin-bottom:10px}
+.findings p{font-size:14.5px;color:var(--muted);line-height:1.6}
+.findings p b{color:var(--text);font-weight:500}
+
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;min-width:640px;font-variant-numeric:tabular-nums}
+th,td{padding:13px 18px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{font:500 13px var(--mono);color:var(--muted);background:var(--surface-2)}
+thead tr:first-child th{border-bottom:1px solid var(--line);text-align:center;color:var(--text)}
+tbody tr:last-child td{border-bottom:0}
+td.best{color:var(--sage);font-weight:600}
+tr.sep td{border-top:1px solid #4a4036}
+.cap{font-size:13px;color:var(--muted);margin-top:14px;max-width:52em}
+.cap i{color:var(--sage);font-style:normal}
+
+/* footer nav */
+.next{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:72px;padding:30px 0 56px;border-top:1px solid var(--line)}
+.next span{font-size:14px;color:var(--muted)}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:500;font-size:15px;transition:transform .15s,background .2s}
+.btn.primary{background:var(--brass);color:#16120a}
+.btn.primary:hover{background:#e3bb70}
+.btn.ghost{border:1px solid var(--line);color:var(--text)}
+.btn.ghost:hover{border-color:var(--brass-dim)}
+.btn:active{transform:translateY(1px)}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+
+@media (max-width:960px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .findings{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  nav ul{gap:16px;font-size:13px}
+  nav li:nth-child(n+4){display:none}
+  .stats{grid-template-columns:1fr}
+  .hero{padding-top:56px}
+  .hero svg{width:110%;opacity:.28;top:80px}
+  .takeaway{padding:22px}
+  .takeaway p{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .hero svg path{animation:none;stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="index.html">isaac lustre</a>
+    <ul>
+      <li><a href="index.html" aria-current="page">Overview</a></li>
+      <li><a href="data.html">Data Engineering</a></li>
+      <li><a href="methodology.html">Methodology</a></li>
+      <li><a href="results.html">Results</a></li>
+      <li><a href="conclusions.html">Conclusions</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <svg viewBox="0 0 760 300" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="0" x2="1">
+        <stop offset="0" stop-color="#8f7440" stop-opacity="0"/>
+        <stop offset=".45" stop-color="#d6ab5c"/>
+        <stop offset="1" stop-color="#e9cf8f"/>
+      </linearGradient>
+    </defs>
+    <path d="M0 210 L18 200 L34 214 L52 196 L70 206 L86 190 L104 198 L122 180 L140 192 L158 176 L176 186 L192 170 L210 182 L226 166 L244 176 L262 150 L276 178 L292 120 L306 40 L318 150 L330 92 L346 160 L362 130 L378 166 L396 146 L412 174 L430 158 L448 180 L466 164 L484 184 L502 168 L520 156 L536 120 L550 64 L562 130 L576 98 L594 150 L610 128 L628 160 L646 144 L664 170 L682 154 L700 176 L720 164 L760 182" stroke="url(#g)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+  <div class="wrap">
+    <span class="tag">Quantitative Finance: out-of-sample volatility forecasting</span>
+    <h1>Does Machine Learning Beat HAR(X) in Forecasting Realized Volatility?</h1>
+    <p class="lede">A leakage-safe empirical study comparing Heterogeneous Autoregressive (HAR/HARX) baselines against regularized regression and decision-tree ensembles, across 24 ETFs and 165 rolling monthly evaluation rounds (2013–2026).</p>
+    <div class="meta">
+      <span><b>Author:</b> Isaac Lustre</span>
+      <span><b>Universe:</b> 24 ETFs + ^VIX</span>
+      <span><b>Sample:</b> 130,037 panel rows (2005–2026)</span>
+      <span><b>Horizons:</b> 5-day and 22-day</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="stats">
+    <div class="card lead">
+      <div class="k">Best at 5 days</div>
+      <div class="v">HARX</div>
+      <div class="via">fit per ticker</div>
+      <div class="metrics"><div><b>0.3730</b><span>QLIKE</span></div><div><b>0.4332</b><span>RMSE</span></div></div>
+      <p>About 9% lower QLIKE than the best pooled model, gradient boosting (0.4088).</p>
+    </div>
+    <div class="card lead">
+      <div class="k">Best at 22 days</div>
+      <div class="v">Ridge</div>
+      <div class="via">fit per ticker</div>
+      <div class="metrics"><div><b>0.3140</b><span>QLIKE</span></div><div><b>0.3222</b><span>RMSE</span></div></div>
+      <p>Lasso and HARX are within 0.0003 RMSE, so the top three are effectively tied. About 8% below the best pooled model, random forests (0.3416).</p>
+    </div>
+    <div class="card">
+      <div class="k">Effect of fitting per ticker</div>
+      <div class="v">3–6% lower RMSE</div>
+      <p>For random forests and gradient boosting versus pooling, at both horizons (Diebold–Mariano p &lt; 10<sup>−6</sup>).</p>
+    </div>
+    <div class="card">
+      <div class="k">Evaluation</div>
+      <div class="v">165 rounds</div>
+      <p>Expanding monthly windows from Jan 2013 to Sep 2026, with purged and embargoed cross-validation.</p>
+    </div>
+  </div>
+
+  <div class="takeaway">
+    <p><strong>Core finding:</strong> Adding nonlinear capacity (random forests, gradient boosting) improves on pooled linear regressions, but letting each ETF keep its own linear model helps far more. Per-ticker HARX, ridge and lasso are statistically tied at the top, and per-ticker trees trail them. Giving each asset its own sensitivity to past realized volatility and to log VIX matters more than modeling nonlinear interactions across a single pooled panel.</p>
+  </div>
+
+  <section>
+    <h2>What the results say</h2>
+    <p class="sub">Three patterns hold across both forecast horizons.</p>
+    <div class="findings">
+      <div class="card">
+        <h3>Fit each ticker separately</h3>
+        <p>Moving from one pooled model to one model per ticker lowers error for every family tested. HARX RMSE falls from <b>0.4555 to 0.4332</b> at 5 days and from <b>0.3517 to 0.3225</b> at 22 days.</p>
+      </div>
+      <div class="card">
+        <h3>Linear beats trees, per ticker</h3>
+        <p>Per-ticker random forests and gradient boosting are significantly worse than HARX (Diebold–Mariano p between <b>1.4×10<sup>−7</sup> and 1.7×10<sup>−3</sup></b>). With a few thousand rows and four features per ticker, trees likely lack the data to repay their extra variance.</p>
+      </div>
+      <div class="card">
+        <h3>Implied volatility pays off per asset</h3>
+        <p>Adding log VIX to HAR cuts per-ticker RMSE from <b>0.4549 to 0.4332</b> (5-day) and <b>0.3375 to 0.3225</b> (22-day), but barely moves pooled models (0.4601 to 0.4555; 0.3522 to 0.3517).</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Results at a glance</h2>
+    <p class="sub">Out-of-sample error on log realized volatility, pooled across all tickers and rounds. Lower is better.</p>
+    <div class="tablebox">
+      <table>
+        <thead>
+          <tr><th></th><th colspan="2">5-day</th><th colspan="2">22-day</th></tr>
+          <tr><th>Model</th><th>RMSE</th><th>QLIKE</th><th>RMSE</th><th>QLIKE</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>HARX (per ticker)</td><td class="best">0.4332</td><td class="best">0.3730</td><td>0.3225</td><td>0.3142</td></tr>
+          <tr><td>Ridge (per ticker)</td><td>0.4336</td><td>0.3736</td><td class="best">0.3222</td><td class="best">0.3140</td></tr>
+          <tr><td>Lasso (per ticker)</td><td>0.4335</td><td>0.3737</td><td>0.3224</td><td class="best">0.3140</td></tr>
+          <tr><td>Gradient boosting (per ticker)</td><td>0.4374</td><td>0.3778</td><td>0.3275</td><td>0.3211</td></tr>
+          <tr><td>Random forests (per ticker)</td><td>0.4388</td><td>0.3805</td><td>0.3283</td><td>0.3258</td></tr>
+          <tr class="sep"><td>Gradient boosting (pooled)</td><td>0.4519</td><td>0.4088</td><td>0.3477</td><td>0.3425</td></tr>
+          <tr><td>Random forests (pooled)</td><td>0.4525</td><td>0.4091</td><td>0.3474</td><td>0.3416</td></tr>
+          <tr><td>HARX (pooled)</td><td>0.4555</td><td>0.4154</td><td>0.3517</td><td>0.3453</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cap"><i>Yellow</i> marks the best value in each column. Per-ticker HARX, ridge and lasso are statistically indistinguishable, so the nominal winner at 22 days is not a meaningful ranking. The full table with HAR and VIX-only baselines is on the Results page.</p>
+  </section>
+
+  <div class="next">
+    <span>Next: the 24 ETFs, features and targets behind these numbers.</span>
+    <div class="actions">
+      <a class="btn ghost" href="results.html">Full results</a>
+      <a class="btn primary" href="data.html">Data &amp; setup</a>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

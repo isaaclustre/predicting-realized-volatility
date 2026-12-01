@@ -1,0 +1,8 @@
+model,rmse,qlike
+HARX (per ticker),0.4332,0.373
+ridge (per ticker),0.4336,0.3736
+lasso (per ticker),0.4335,0.3737
+gradient boosting (per ticker),0.4374,0.3778
+random forests (per ticker),0.4388,0.3805
+HAR (per ticker),0.4549,0.4204
+VIX (per ticker),0.4626,0.4274
