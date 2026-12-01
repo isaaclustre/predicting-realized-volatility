@@ -1,7 +1,8 @@
 # Does Machine Learning Beat HAR(X) in Cross-Asset Realized Volatility?
 
 Live site: https://isaaclustre.github.io/predicting-realized-volatility/
-[![Project site preview](assets/preview.png)]
+
+![Project site preview](assets/preview.png)
 
 A leakage-safe empirical study comparing Heterogeneous Autoregressive (HAR/HARX) baselines against ridge, lasso, random forests and gradient boosting for forecasting realized volatility across 24 ETFs, evaluated month by month over 165 out-of-sample rounds (January 2013 to September 2026).
 
